@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Online Bus Pass System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Firebase -->
+    <script type="module">
+        // ---------- IMPORT FIREBASE ----------
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+        import { getDatabase, ref, set, update, remove, get, child, onValue } 
+        from "https://www.gstatic.com/firebasejs/11.0.1/firebase-database.js";
+
+        // ---------- YOUR FIREBASE CONFIG - PASTE HERE ----------
+        const firebaseConfig = {
+         apiKey: "AIzaSyATOfD0rCSe7tvEwvObamXsc07N94NaSlI",
+  authDomain: "nothing-5bd31.firebaseapp.com",
+  databaseURL: "https://nothing-5bd31-default-rtdb.firebaseio.com",
+  projectId: "nothing-5bd31",
+  storageBucket: "nothing-5bd31.firebasestorage.app",
+  messagingSenderId: "85444944142",
+  appId: "1:85444944142:web:4286ad4e2242384233b75f",
+  measurementId: "G-BRFYVG9RZL"
+        };
+
+        // ---------- INITIALIZE FIREBASE ----------
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        console.log("🔥 Firebase Connected Successfully");
+
+        // ---------- PAGE SWITCH ----------
+        function showPage(page) {
+            document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
+            document.getElementById(page).classList.remove("hidden");
+        }
+
+        window.showPage = showPage;
+
+        // ---------------------------------------------------------
+        // ADMIN LOGIN
+        // ---------------------------------------------------------
+        window.adminLogin = function () {
+            const user = document.getElementById("adminUser").value;
+            const pass = document.getElementById("adminPass").value;
+
+            if (user === "admin" && pass === "123") {
+                showPage("adminPanel");
+            } else {
+                alert("Invalid admin login");
+            }
+        };
+
+        // ---------------------------------------------------------
+        // ADD EMPLOYEE
+        // ---------------------------------------------------------
+        window.addEmployee = function () {
+            const code = document.getElementById("empCode").value;
+            const name = document.getElementById("empName").value;
+            const dept = document.getElementById("empDept").value;
+            const route = document.getElementById("empRoute").value;
+            const stop = document.getElementById("empStop").value;
+            const link = document.getElementById("empLink").value;
+
+            if (!code) return alert("Employee Code Required");
+
+            set(ref(db, "employees/" + code), {
+                code, name, dept, route, stop, link
+            })
+            .then(() => alert("Employee Added"))
+            .catch(err => alert(err));
+        };
+
+        // ---------------------------------------------------------
+        // LOAD EMPLOYEES TABLE
+        // ---------------------------------------------------------
+        function loadEmployeeTable() {
+            const tableBody = document.getElementById("empTableBody");
+            tableBody.innerHTML = "";
+
+            onValue(ref(db, "employees"), snapshot => {
+                tableBody.innerHTML = "";
+
+                snapshot.forEach(child => {
+                    const e = child.val();
+                    const row = `
+                        <tr class="border-b">
+                            <td class="p-2">${e.code}</td>
+                            <td class="p-2">${e.name}</td>
+                            <td class="p-2">${e.dept}</td>
+                            <td class="p-2">${e.route}</td>
+                            <td class="p-2">${e.stop}</td>
+                            <td class="p-2"><a href="${e.link}" class="text-blue-600" target="_blank">Download</a></td>
+                            <td class="p-2">
+                                <button class="bg-red-500 text-white px-3 py-1 rounded" onclick="deleteEmployee('${e.code}')">Delete</button>
+                            </td>
+                        </tr>
+                    `;
+                    tableBody.innerHTML += row;
+                });
+            });
+        }
+        loadEmployeeTable();
+
+        // ---------------------------------------------------------
+        // DELETE EMPLOYEE
+        // ---------------------------------------------------------
+        window.deleteEmployee = function (code) {
+            remove(ref(db, "employees/" + code))
+            .then(() => alert("Deleted Successfully"))
+            .catch(err => alert(err));
+        };
+
+        // ---------------------------------------------------------
+        // USER LOGIN
+        // ---------------------------------------------------------
+        window.userLogin = async function () {
+            const code = document.getElementById("userCode").value;
+            const pass = document.getElementById("userPass").value;
+
+            // simple password = emp code
+            if (pass !== code) return alert("Invalid Password");
+
+            const snapshot = await get(child(ref(db), "employees/" + code));
+
+            if (!snapshot.exists()) return alert("Employee Not Found");
+
+            const data = snapshot.val();
+
+            document.getElementById("ticketName").innerText = data.name;
+            document.getElementById("ticketDept").innerText = data.dept;
+            document.getElementById("ticketRoute").innerText = data.route;
+            document.getElementById("ticketStop").innerText = data.stop;
+            document.getElementById("ticketLink").href = data.link;
+
+            showPage("userDashboard");
+        };
+
+    </script>
+
+</head>
+
+<body class="bg-gray-100">
+
+    <!-- HEADER -->
+    <div class="bg-blue-600 text-white p-4 text-center text-xl font-bold">
+        BAJAJ AUT0 CHAKAN -1 BUS PASS DOWNLOAD
+    </div>
+
+    <!-- USER / ADMIN SWITCH -->
+    <div class="flex justify-center gap-4 p-4">
+        <button onclick="showPage('userLoginPage')" class="bg-gray-800 text-white px-4 py-2 rounded">User Login</button>
+        <button onclick="showPage('adminLoginPage')" class="bg-blue-700 text-white px-4 py-2 rounded">Admin Login</button>
+    </div>
+
+    <!-- ---------------- USER LOGIN ---------------- -->
+    <div id="userLoginPage" class="page p-6">
+        <div class="max-w-md mx-auto bg-white p-6 shadow rounded">
+            <h2 class="text-lg font-bold mb-3">Employee Login</h2>
+
+            <input id="userCode" class="border p-2 w-full mb-3" placeholder="Employee Code" />
+            <input id="userPass" class="border p-2 w-full mb-3" placeholder="Password" type="password"/>
+
+            <button onclick="userLogin()" class="bg-blue-600 text-white w-full py-2 rounded">Login</button>
+        </div>
+    </div>
+
+    <!-- ---------------- ADMIN LOGIN ---------------- -->
+    <div id="adminLoginPage" class="page hidden p-6">
+        <div class="max-w-md mx-auto bg-white p-6 shadow rounded">
+            <h2 class="text-lg font-bold mb-3">Admin Login</h2>
+
+            <input id="adminUser" class="border p-2 w-full mb-3" placeholder="Username" />
+            <input id="adminPass" class="border p-2 w-full mb-3" placeholder="Password" type="password"/>
+
+            <button onclick="adminLogin()" class="bg-green-600 text-white w-full py-2 rounded">Login</button>
+        </div>
+    </div>
+
+    <!-- ---------------- ADMIN PANEL ---------------- -->
+    <div id="adminPanel" class="page hidden p-6">
+        <h2 class="text-xl font-bold mb-4">Admin Dashboard</h2>
+
+        <!-- Add Employee -->
+        <div class="bg-white p-5 rounded shadow mb-6">
+            <h3 class="text-lg font-bold mb-3">Add Employee</h3>
+
+            <div class="grid grid-cols-2 gap-3">
+                <input id="empCode" placeholder="Employee Code" class="border p-2" />
+                <input id="empName" placeholder="Name" class="border p-2" />
+                <input id="empDept" placeholder="Department" class="border p-2" />
+                <input id="empRoute" placeholder="Route" class="border p-2" />
+                <input id="empStop" placeholder="Bus Stop" class="border p-2" />
+                <input id="empLink" placeholder="Download Link" class="border p-2" />
+            </div>
+
+            <button onclick="addEmployee()" class="mt-3 bg-blue-700 text-white px-4 py-2 rounded">Save</button>
+        </div>
+
+        <!-- Employee Table -->
+        <div class="bg-white p-5 rounded shadow">
+            <h3 class="text-lg font-bold mb-3">All Employees</h3>
+            <table class="w-full border">
+                <thead class="bg-gray-200">
+                    <tr>
+                        <th class="p-2">Code</th>
+                        <th class="p-2">Name</th>
+                        <th class="p-2">Dept</th>
+                        <th class="p-2">Route</th>
+                        <th class="p-2">Stop</th>
+                        <th class="p-2">Pass</th>
+                        <th class="p-2">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="empTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ---------------- USER DASHBOARD ---------------- -->
+    <div id="userDashboard" class="page hidden p-6">
+        <div class="max-w-lg mx-auto bg-white p-6 shadow rounded text-center">
+            <h2 class="text-xl font-bold mb-4">Your Bus Pass</h2>
+
+            <p><b>Name:</b> <span id="ticketName"></span></p>
+            <p><b>Department:</b> <span id="ticketDept"></span></p>
+            <p><b>Route:</b> <span id="ticketRoute"></span></p>
+            <p><b>Stop:</b> <span id="ticketStop"></span></p>
+
+            <a id="ticketLink" target="_blank" class="bg-blue-700 text-white px-4 py-2 rounded inline-block mt-4">
+                Download Pass
+            </a>
+        </div>
+    </div>
+
+</body>
+</html>
